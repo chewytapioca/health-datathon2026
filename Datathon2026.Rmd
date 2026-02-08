@@ -1,0 +1,268 @@
+---
+title: "Datathon2026"
+author: "Brooke Martin, Rose Mendoza, Shayna Chang, Christina Nguyen"
+date: "2026-02-08"
+output: html_document
+---
+```{r}
+library(tidyverse)
+library("ggplot2")
+```
+# load data
+```{r}
+bigData <- read_delim("bigData.csv")
+```
+
+
+
+# types of cancer in data set
+```{r}
+bigData %>% 
+  filter(grepl("cancer",TOPIC,fixed = TRUE)) %>% 
+  group_by(TOPIC) %>% 
+  summarise(n_distinct(TOPIC))
+```
+
+
+# cancerData = bigData filtered columns 
+```{r}
+cancerData <- bigData %>% 
+  filter(grepl("cancer",TOPIC,fixed = TRUE)) %>% 
+  select(TOPIC,CLASSIFICATION, GROUP,SUBGROUP,TIME_PERIOD, ESTIMATE, TAXONOMY)
+cancerData
+```
+
+
+# estimated percent of group with cancer grouped by year and type of coverage and type of cancer (65 years old and younger) 
+```{r, fig.width = 12, fig.height= 6}
+cancerData %>% 
+  filter(TAXONOMY == "Cancer") %>% 
+  filter(CLASSIFICATION == "Socioeconomic Characteristic") %>% 
+  filter(GROUP == "Health insurance coverage: Younger than 65 years") %>% 
+  group_by(TIME_PERIOD,SUBGROUP) %>% 
+  ggplot(aes(TIME_PERIOD,ESTIMATE,col=SUBGROUP)) +
+  geom_point()+
+  geom_line()+
+  facet_wrap(~TOPIC, scales = "free") +
+  labs(x="Year",y="Estimate percent of group\n with any cancer",col="Type of insurace", title = "Estimated percent of people younger than 65 years old with cancer by type of insurance over time") +
+   theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+# estimated percent of group with cancer grouped by year and type of coverage and type of cancer (65 years old and older) 
+```{r, fig.width = 12, fig.height = 6}
+cancerData %>% 
+  filter(TAXONOMY == "Cancer") %>% 
+  filter(CLASSIFICATION == "Socioeconomic Characteristic") %>% 
+  filter(GROUP == "Health insurance coverage: 65 years and older") %>% 
+  filter(SUBGROUP != "Uninsured") %>% 
+  group_by(TIME_PERIOD,SUBGROUP) %>% 
+  ggplot(aes(TIME_PERIOD,ESTIMATE,col=SUBGROUP)) +
+  geom_point()+
+  geom_line()+
+  facet_wrap(~TOPIC, scales = "free") +
+  labs(x="Year",y="Estimate percent of group\n with any cancer",col="Type of insurace", title= "Estimated percent of people older than 65 years old with cancer by type of insurance over time") +
+   theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+
+
+
+# estimated percent of group with different cancer types grouped by age ranges and year 
+```{r, fig.width = 12, fig.height = 10}
+cancerData %>% 
+  filter(TAXONOMY == "Cancer") %>% 
+  filter(CLASSIFICATION == "Demographic Characteristic") %>% 
+  filter(GROUP == "Age groups with 75 years and older") %>% 
+  group_by(TIME_PERIOD,SUBGROUP) %>% 
+  ggplot(aes(SUBGROUP,ESTIMATE, fill=factor(TIME_PERIOD),group=(TIME_PERIOD))) +
+  geom_col(position="dodge", linewidth=0.5, col="black")+
+  facet_wrap(~TOPIC, scales = "free") +
+  labs(x="Age Ranges",y="Estimate percent of group\n with a specified cancer",fill="Year", title = "Estimated percent of people with cancer by age range over time")+
+  theme(axis.text.x = element_text(angle = 30, hjust = 1)) +
+  scale_fill_manual(
+    values = c("2019" ="pink", "2020"="darkseagreen2", "2021"="cadetblue2", "2022" = "cornflowerblue", "2023"="darkorchid1", "2024"="cornsilk")
+    )
+```
+```{r}
+cancerData %>% 
+  filter(TOPIC == "Any cancer type") %>% 
+  filter(CLASSIFICATION == "Demographic Characteristic") %>% 
+  filter(GROUP == "Disability status") %>% 
+  ggplot(aes(SUBGROUP,ESTIMATE, fill=factor(SUBGROUP),group=(SUBGROUP))) +
+  geom_col(position="dodge",linewidth=0.5)+
+  labs(x="Disability Status",y="Estimate percent of group\n with cancer",fill="Disability Status", title = "Estimated percent of people with cancer by disability status") +
+  scale_fill_manual(
+      values = c("With disability"= "pink2", "Without disability" = "lightblue")
+  )
+```
+
+```{r}
+cancerData %>% 
+  filter(TOPIC == "Any cancer type") %>% 
+  filter(GROUP == "Poverty level") %>% 
+  ggplot(aes(SUBGROUP,ESTIMATE, fill=factor(SUBGROUP),group=(SUBGROUP))) +
+  geom_col(position="dodge",linewidth=0.5)+
+  labs(x="Federal Poverty Level",y="Estimate percent of group\n with cancer",fill="Federal Poverty Level", title = "Estimated percent of people with cancer by Federal Poverty Level") +
+  scale_fill_manual(
+      values = c("<100% FPL"= "pink", "100% to <200% FPL" = "cadetblue2", "≥200% FPL" = "darkseagreen2")
+  )
+```
+
+
+
+# topics about insurance
+```{r}
+insuranceData <- bigData %>% 
+  filter(TOPIC == "Exchange-based coverage at time of interview among adults" | TOPIC == "Private health insurance coverage at time of interview among adults" | TOPIC == "Public health insurance coverage at time of interview among adults" | TOPIC == "Uninsured at time of interview among adults" | TOPIC == "Uninsured for at least part of the past year among adults" |  TOPIC == "Uninsured for more than one year among adults")
+insuranceData %>% 
+  head()
+```
+
+# topics about delaying care because of cost
+```{r}
+costData <- bigData %>% 
+  filter(TOPIC == "Delayed getting medical care due to cost among adults" | TOPIC == "Did not get needed medical care due to cost" | TOPIC == "Did not get needed mental health care due to cost" | TOPIC == "Did not take medication as prescribed to save money")
+costData
+```
+
+## race data and cost table
+```{r}
+raceDataCost <- bigData %>%
+  filter(!is.na(ESTIMATE))  %>%
+  filter(TOPIC == "Delayed getting medical care due to cost among adults" | TOPIC == "Did not get needed medical care due to cost" | TOPIC == "Did not get needed mental health care due to cost" | TOPIC == "Did not take medication as prescribed to save money", fixed=TRUE) %>%
+  filter(GROUP == "Race", fixed = TRUE) %>%
+  group_by(SUBGROUP) %>%
+  summarize(GROUP,
+            TOPIC,
+            ESTIMATE)
+raceDataCost
+```
+
+## raceDataCost all together graph
+```{r, fig.width=10, fig.height=10}
+raceDataCost %>%
+  ggplot(aes(SUBGROUP, ESTIMATE, fill = SUBGROUP)) +
+  geom_col(pos = "dodge") +
+  facet_wrap(~TOPIC) +
+  labs(title = "Financial Barriers Among Races",
+       fill = "Race",
+       x = "Race",
+       y = "Percentage of Population Affected"
+  ) +
+  theme(axis.text.x  = element_blank(),
+        axis.ticks.x = element_blank()
+  ) +
+  scale_y_continuous(
+    limits = c(0, 22)
+  ) +
+  scale_fill_manual(
+    values = c("American Indian and Alaska Native and White" ="pink", "American Indian and Alaska Native only"="darkseagreen2", "Asian only"="cadetblue2", "Black and White" = "cornflowerblue", "Black only"="darkorchid1", "Native Hawaiian or Other Pacific Islander only"="cornsilk", "White only" = "aquamarine")
+    )
+```
+
+
+
+
+
+
+
+```{r}
+cancerData %>% 
+  filter(TOPIC == "Any cancer type") %>% 
+  filter(CLASSIFICATION == "Socioeconomic Characteristic") %>% 
+  filter(GROUP == "Health insurance coverage: 65 years and older" | GROUP == "Health insurance coverage: Younger than 65 years") %>% 
+  group_by(TIME_PERIOD,SUBGROUP) %>% 
+  ggplot(aes(SUBGROUP,ESTIMATE, fill=factor(TIME_PERIOD),group=(TIME_PERIOD))) +
+  geom_col(position="dodge", linewidth=0.5, col="black")+
+  labs(x="Insurance Type",y="Estimate percent of group with any cancer",fill="Year") +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1)) +
+   scale_fill_manual(
+    values = c("2019" ="pink", "2020"="darkseagreen2", "2021"="cadetblue2", "2022" = "cornflowerblue", "2023"="darkorchid1", "2024"="cornsilk")
+    )
+```
+
+
+# Percentage of people who received care (mental wellness) over years
+
+```{r, fig.width= 16, fig.height= 4}
+bigData %>% 
+  filter(TAXONOMY== "Mental wellness") %>% 
+  filter(CLASSIFICATION == "Demographic Characteristic") %>% 
+  filter(GROUP == "Age groups with 75 years and older") %>% 
+  filter(TIME_PERIOD == 2019 | TIME_PERIOD == 2020 | TIME_PERIOD == 2021 | TIME_PERIOD == 2022 | TIME_PERIOD == 2023) %>%
+  filter(grepl("Age",GROUP,fixed = TRUE)) %>% 
+  group_by(GROUP, TIME_PERIOD) %>% 
+  ggplot(aes(TIME_PERIOD, ESTIMATE, fill=factor(TIME_PERIOD),group=(TIME_PERIOD))) +
+  geom_col(position="dodge", line_width=0.5) + 
+  scale_y_continuous(labels = function(x) paste0(x, "%")) +
+  labs(x="Years over Time", y="Percentage of People Who Received Care", fill="Year") +
+  facet_wrap(~TOPIC) +
+   scale_fill_manual(
+    values = c("2019" ="pink", "2020"="darkseagreen2", "2021"="cadetblue2", "2022" = "cornflowerblue", "2023"="darkorchid1")
+    )
+```
+
+# genderDataCost Table
+```{r}
+genderDataCost <- bigData %>%
+  filter(!is.na(ESTIMATE)) %>%
+  filter(TOPIC == "Delayed getting medical care due to cost among adults" | TOPIC == "Did not get needed medical care due to cost" | TOPIC == "Did not get needed mental health care due to cost" | TOPIC == "Did not take medication as prescribed to save money", fixed=TRUE) %>%
+  filter(GROUP == "Sex", fixed = TRUE) %>%
+  group_by(SUBGROUP) %>%
+  summarize(GROUP,
+            TOPIC,
+            ESTIMATE)
+genderDataCost
+```
+
+# genderDataCost graph
+```{r, fig.width=8, fig.height=8}
+genderDataCost %>%
+  ggplot(aes(SUBGROUP, ESTIMATE, fill = SUBGROUP)) +
+  geom_col(pos = "dodge") +
+  facet_wrap(~TOPIC) +
+  labs(title = "Financial Barriers Among the Genders",
+       fill = "Gender",
+       x = "Gender",
+       y = "Percentage of Population Affected"
+  ) +
+  scale_fill_manual(
+    values = c(Female = "pink",
+               Male = "skyblue1")
+  )
+```
+
+# ageDataCost Table
+```{r}
+ageDataCost <- bigData %>%
+  filter(!is.na(ESTIMATE)) %>%
+  filter(TOPIC == "Delayed getting medical care due to cost among adults" | TOPIC == "Did not get needed medical care due to cost" | TOPIC == "Did not get needed mental health care due to cost" | TOPIC == "Did not take medication as prescribed to save money", fixed=TRUE) %>%
+  filter(GROUP == "Age groups with 75 years and older", fixed = TRUE) %>%
+  group_by(SUBGROUP) %>%
+  summarize(GROUP,
+            TOPIC,
+            ESTIMATE)
+ageDataCost %>% 
+  head()
+```
+
+# ageDataCost graph
+```{r, fig.width=9, fig.height=9}
+ageDataCost %>%
+  ggplot(aes(SUBGROUP, ESTIMATE, fill = SUBGROUP)) +
+  geom_col(pos = "dodge") +
+  facet_wrap(~TOPIC, scales = "free") +
+  labs(title = "Financial Barriers Among Ages",
+       fill = "Age Range",
+       x = "Age Range",
+       y = "Percentage of Population Affected"
+  ) +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1)) +
+  scale_fill_manual(
+    values = c("18-44 years" ="pink", "45-64 years"="darkseagreen2", "65-74 years"="cadetblue2", "75 years and older" = "cornflowerblue")
+    )
+```
+
+
+
+
